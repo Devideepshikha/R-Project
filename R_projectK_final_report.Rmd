@@ -1,0 +1,411 @@
+---
+title: "ST661 R PROJECT GROUP K"
+author: "DEVI DEEPSHIKHA KIRAN ARIGELA, KARTHIK KANNAPIRAN, GRACE VINUTHNA PARASA, ABE THERESA SHAJI PERINCHERIL"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    code_folding: hide
+  pdf_document: default
+---
+
+# Insights into Competitiveness, Trends and Performance in Swimming {.tabset}
+
+## **INTRODUCTION**
+
+##### In this analysis, we dive into the results of Olympic swimming events held in Paris La Defense Arena in 2024, uncovering trends and stories hidden within the data. The dataset contains records of participant names, countries, event types, and performance metrics such as finishing times and ranks.
+
+##### The following questions were chosen for analysis to address critical aspects of swimming's competitiveness, popularity, and performance:#####
+
+##### **Which events are the most fiercely contested?** #####
+##### This question helps identify events with the closest margins of victory, where competition is the most intense, offering insights into where rivalries are strongest.
+
+##### **Which swimming events are the most popular across genders and event types, based on participant numbers and country representation?** #####
+##### Analyzing participation trends helps identify the popularity of different events and highlights their global appeal by showing how many athletes and countries are involved.
+
+
+##### **What patterns emerge in the margins of victory and placement? ** #####
+##### Examining the margins of victory and placement highlights how a swimmer's start order influences their performance. 
+
+##### **How does the consistency of countries with the highest participation vary across the most popular swimming events?** #####
+##### Exploring the performance consistency of top-participating countries highlights the strengths of dominant nations and identifies opportunities for emerging competitors.
+
+---
+
+## **DATA ADJUSTMENTS**
+
+
+##### To prepare the swimming dataset for analysis, the following steps were performed:
+
+##### Having loaded the dataset into the `swimming_data` data frame, we can now proceed with data cleaning, transformation, and further analyses to explore various facets of Olympic swimming performance.
+
+```{r}
+# Load the dataset
+swimming_data <- read.csv("Swimming.csv")
+
+```
+
+##### To effectively manage, manipulate, and visualize this dataset, several R libraries were utilized.
+
+
+```{r load-libraries, error = TRUE}
+library(tidyr)
+library(dplyr)
+
+```
+
+##### The dplyr and tidyr packages were chosen for their robust data wrangling capabilities, making it straightforward to filter, summarize, reshape, and join data as needed. These tools help ensure the dataset is clean and well-structured before proceeding to more advanced analyses. 
+
+```{r}
+library(ggplot2)
+```
+
+##### For data visualization, ggplot2 was employed due to its elegant and layered grammar of graphics, which allows for flexible and informative plot creation.
+
+```{r}
+library(plotly)
+```
+
+##### The plotly library was incorporated to transform static graphics into dynamic, interactive visualizations, enabling users to hover over data points, zoom in, and explore patterns in greater detail.
+
+##### Steps followed in Cleaning of Dataset:
+
+##### Conversion of Columns to Numeric:
+
+The result_diff, start_order, and rank columns were converted to numeric data types using as.numeric().
+This ensures these columns are in the correct format for numerical operations and analysis. It also replace empty or irrelevant values in the columns by NA.
+
+##### Removal of Missing result_diff Rows:
+
+Rows where result_diff was NA were removed using filter(!is.na(result_diff)).
+This step ensures only valid result_diff values are retained for accurate analysis.
+
+##### Removal of Missing Values in Key Columns:
+
+Rows with missing values in rank, event_name, or participant_country were removed using filter(!is.na(rank) & !is.na(event_name) & !is.na(participant_country)).
+
+This ensures all columns required for grouping and analyzing the data are correct.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,        # Show code chunks in the output
+  warning = FALSE,    # Suppress warnings in the output
+  message = FALSE,    # Suppress messages in the output
+  fig.width = 7,      # Set figure width
+  fig.height = 5      # Set figure height
+)
+
+
+
+
+```
+
+
+```{r}
+
+swimming_data$result_diff <- as.numeric(swimming_data$result_diff)
+swimming_data$start_order <- as.numeric(swimming_data$start_order)
+swimming_data$rank <- as.numeric(swimming_data$rank)
+
+# Step 3: Remove rows with missing `result_diff`
+cleaned_swimming_data <- swimming_data %>%
+  filter(!is.na(result_diff)) # Filter rows with valid `result_diff`
+
+# Step 1: Clean data (remove rows with missing values for key columns)
+clean_data <- swimming_data %>%
+  filter(!is.na(rank) & !is.na(event_name) & !is.na(participant_country))
+
+
+
+```
+
+
+---
+
+## **ANALYSIS SECTION** {.tabset}
+
+### **Diving into Competitiveness**
+
+_**Which events are the most fiercely contested ?**_
+
+This plot illustrates the competitiveness of swimming events by showing the distribution of time differences among participants for each event.
+
+```{r,message=FALSE,warning=FALSE, fig.cap=" Figure 1: Competitiveness of Swimming Events Based on Time Differences ", fig.align='center',fig.width=6,fig.height=6}
+
+# Summarize the statistics of `result_diff` for each event
+time_diff_summary <- cleaned_swimming_data %>%
+  group_by(event_name) %>%
+  summarise(
+    mean_diff = mean(result_diff, na.rm = TRUE),   # Mean of time differences
+    median_diff = median(result_diff, na.rm = TRUE), # Median of time differences
+    sd_diff = sd(result_diff, na.rm = TRUE),       # Standard deviation of time differences
+    min_diff = min(result_diff, na.rm = TRUE),     # Minimum time difference
+    max_diff = max(result_diff, na.rm = TRUE),     # Maximum time difference
+    count = n()                                    # Count of valid observations
+  ) %>%
+  arrange(mean_diff) # Sort by average time difference
+
+
+# Create the boxplot for `result_diff` by event
+gg_box <- ggplot(cleaned_swimming_data, aes(x = reorder(event_name, result_diff), y = result_diff)) +
+  geom_boxplot(aes(fill = event_name), alpha = 0.7) + # Box plot with event-specific colors
+  labs(
+    x = "Event Name",
+    y = "Time Difference (seconds)"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1), # Rotate x-axis labels for better readability
+    legend.position = "none" # Remove legend for a cleaner view
+)
+
+# Display the plot
+gg_box
+```
+**Events with Smaller Time Differences:** Specific event names, determined from the plot, indicate where competitiveness is highest. The 50m Freestyle and 100m Butterfly are near the top, they would represent high-competitiveness events.
+
+**Events with Larger Time Differences:** Events with higher mean time differences (longer result_diff) are less competitive, as results vary significantly among participants. Events including 1500m Freestyle and 400m Medley, represent events where performance differences are more.
+
+### **Gender and Event Trends**
+
+_**Which swimming events are the most popular across genders and event types, based on participant numbers, country representation ?**_
+
+This plot visualizes the number of participants and the number of countries participating in each swimming event, with a reference line indicating the median number of participants for comparison.
+
+```{r,message=FALSE,warning=FALSE, fig.cap=" Figure 2: Participation Trends: Participants and Countries per Event ", fig.align='center',fig.width=8,fig.height=6}
+
+# Group by event_name, gender, and participant_country
+swimming_by_gender <- cleaned_swimming_data %>%
+  group_by(event_name, gender, participant_country) %>%
+  summarise(participants = n(), .groups = 'drop') %>%
+
+# Summarize by event_name and gender
+group_by(event_name, gender) %>%
+  summarise(
+    num_countries = n_distinct(participant_country), # Number of unique countries
+    num_participants = sum(participants),           # Total number of participants
+    .groups = 'drop'
+  ) %>%
+  arrange(desc(num_participants)) # Sort by number of participants
+
+# Compute medians for participants and countries
+median_participants <- median(swimming_by_gender$num_participants)
+median_countries <- median(swimming_by_gender$num_countries)
+
+swimming_by_gender <- swimming_by_gender %>%
+  mutate(country_label = "No. of countries")
+
+p <- ggplot(swimming_by_gender, aes(
+  x = event_name,
+  group = gender
+)) +
+  geom_bar(
+    aes(y = num_participants, fill = gender), # Bar plot for participants
+    stat = "identity",
+    alpha = 0.7
+  ) +
+  geom_point(
+    aes(y = num_countries * 10, color = country_label), # Points for number of countries
+    alpha = 0.7,
+    size = 1
+  ) +
+  coord_flip() +
+  scale_y_continuous(
+    name = "Number of Participants",
+    sec.axis = sec_axis(~./10, name = "Number of Countries") 
+  ) +
+  geom_hline(yintercept = median_participants, linetype = "dashed", color = "blue", linewidth = 0.5) + # Median participants
+  geom_hline(yintercept = median_countries * 10, linetype = "dashed", color = "green", linewidth = 0.5) + # Median countries
+  scale_fill_manual(
+    name = "Participants (Gender)",
+    values = c("M" = "orange", "W" = "skyblue"), # Custom colors for genders
+    labels = c("M" = "Men", "W" = "Women")
+  ) +
+  scale_color_manual(
+    name = NULL, 
+    values = c("No. of countries" = "blue"), 
+    labels = c("No. of countries" = "Number of Countries") 
+  ) +
+  labs(
+    x = "Event Name",
+    fill = "Participants (Gender)"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_text(size = 10),
+    axis.text.x = element_text(size = 10),
+    strip.text = element_text(size = 12, face = "bold"),
+    legend.position = "bottom"
+  )
+
+# Make the plot interactive
+ggplotly(p)
+```
+
+**Popular Events:** The freestyle events, **Men's 50m Freestyle**, **Women's 50m Freestyle**, **Men's 100m Freestyle** have relatively high participant numbers, reflecting their popularity. 
+
+**Lower Participation in Mixed Events:** Mixed events appear to have lower participation than either men's or women's events.
+
+**Consistency in Country Representation:** The number of countries participating in each event is relatively consistent, clustering around the median participation level. Also, events with the highest participation often have broader international representation.
+
+### **The Start Order Factor**
+
+_**What patterns emerge in the margins of victory and placement ?**_
+
+This plot explores how swimmers' start positions affect their performance, focusing on the rank.
+
+```{r,message=FALSE,warning=FALSE, fig.cap=" Figure 3: Influence of start order of swimmers in swimming events ", fig.align='center',fig.width=8,fig.height=6}
+
+# Filter data for final events
+finals_data <- swimming_data %>%
+  filter(grepl("Final|Semifinal 1|Semifinal 2", event_stage, ignore.case = TRUE)) %>% 
+  select(start_order, rank)
+
+# Count participants and select the maximum count for each start order
+start_order_max <- finals_data %>%
+  group_by(start_order, rank) %>%
+  summarise(count = n(), .groups = 'drop') %>%
+  group_by(start_order) %>%
+  slice_max(order_by = count, n = 1) %>% 
+  ungroup()
+
+# Create a scatter plot with trend line
+gg_maxima_trend <- ggplot(start_order_max, aes(
+  x = start_order,
+  y = rank, 
+  size = count, # Point size based on the maximum count 
+  text = paste(
+    "Start Order:", start_order,
+    "<br>Rank:", rank,
+    "<br>Max Count:", count
+  )
+)) +
+  geom_point(alpha = 0.7, color = "steelblue") +
+  geom_line(aes(group = 1), color = "red", size = 1, linetype = "dashed") +
+  labs(
+    x = "Start Order",
+    y = "Rank",
+    size = "Max Count of Participants"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(size = 10),
+    axis.text.y = element_text(size = 10),
+    legend.position = "bottom" 
+    )
+
+ggplotly(gg_maxima_trend, tooltip="text")
+
+```
+Swimmers starting in middle lanes (**Start Order 4 and 5**) tend to achieve **better ranks** (lower values), while those in **outer lanes** (Start Order 1, 2, 7, 8) generally **rank lower**. This indicates a competitive advantage for middle-lane swimmers.
+
+### **Global Stage Performance**
+
+_**How does the consistency of countries with the highest participation vary across the most popular swimming events?**_
+
+This plot visualizes the consistency of countries with the highest participation across the most popular swimming events, categorized by performance groups. The color intensity represents performance levels, ranging from high performers (dark blue) to moderate and low performers (lighter shades), with white indicating no participation or data.
+
+```{r,message=FALSE,warning=FALSE, fig.cap=" Figure 4: Consistency of Countries Across Swimming Events ", fig.align='center',fig.width=8,fig.height=6}
+
+
+# Select top 9 events based on the highest number of countries participated
+top_9_events <- clean_data %>%
+  group_by(event_name) %>%
+  summarise(total_countries = n_distinct(participant_country)) %>%
+  arrange(desc(total_countries)) %>%
+  slice_head(n = 9) %>%
+  pull(event_name)
+
+# Filter data for these top 9 events
+top_9_event_data <- clean_data %>%
+  filter(event_name %in% top_9_events)
+
+# Select top 9 countries based on the highest total number of participants
+top_9_countries <- top_9_event_data %>%
+  group_by(participant_country) %>%
+  summarise(total_participants = n()) %>%
+  arrange(desc(total_participants)) %>%
+  slice_head(n = 9) %>%
+  pull(participant_country)
+
+# Filter data for these top 9 countries
+top_9_countries_data <- top_9_event_data %>%
+  filter(participant_country %in% top_9_countries)
+
+# Add Performance Group categorization
+top_9_countries_data <- top_9_countries_data %>%
+  mutate(
+    PerformanceGroup = case_when(
+      rank <= 3 ~ "High Performers",          
+      rank > 3 & rank <= 5 ~ "Moderate Performers",  
+      rank > 5 ~ "Low Performers",            
+      TRUE ~ "None"                           
+    )
+  )
+
+# Prepare data for heatmap
+heatmap_data <- top_9_countries_data %>%
+  group_by(participant_country, event_name) %>%
+  summarise(PerformanceGroup = first(PerformanceGroup), .groups = "drop") %>%
+  pivot_wider(names_from = event_name, values_from = PerformanceGroup, values_fill = "None")
+
+heatmap_long <- heatmap_data %>%
+  pivot_longer(-participant_country, names_to = "event_name", values_to = "PerformanceGroup")
+
+custom_colors <- c(
+  "High Performers" = "#3182bd",  
+  "Moderate Performers" = "#9ecae1",  
+  "Low Performers" = "#deebf7",  
+  "None" = "#f0f0f0"  
+)
+
+heatmap_plot <- ggplot(heatmap_long, aes(x = event_name, y = participant_country, fill = PerformanceGroup)) +
+  geom_tile(color = "white") +
+  scale_fill_manual(values = custom_colors, na.translate = FALSE) +
+  labs(
+    x = "Event Name",
+    y = "Participant Country",
+    fill = "Performance Group"
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+# Display the interactive plot
+ggplotly(heatmap_plot)
+```
+
+From the visualization, we can say that:
+
+**Dominance of Top Performers**: Countries like the United States and Australia show consistent high performance across most events, highlighting their strength and investment in swimming.
+
+**Variability in Performance**: Countries such as France and Germany show a mix of performance levels, suggesting opportunities for growth in specific events.
+
+**Participation Gaps**: The white spaces indicate areas where some countries do not participate, potentially signaling focus areas for improvement.
+
+**Event-Specific Strengths**: Certain countries perform better in specific events, reflecting their performance focus in those events.
+
+---
+
+## **CONCLUSION**
+
+##### Initially, we assess the competitiveness of swimming events by evaluating the time differences between athletes. The graph provides insights into the intensity and margin of victories in different events.
+##### It appears that **shorter races are more competitive** because margins of victory are extremely tight, while longer races allow for greater separation in performance.
+##### Diving deeper, we analyze trends in the popularity of swimming events worldwide by evaluating the number of participants and the number of countries represented in each event the popularity of swimming events.
+##### It becomes clear that **shorter individual freestyle events are also highly contested**, while longer-distance events attract fewer participants and countries.
+##### Further, investigating the start order uncovers the impact of race conditions on performance. The swimmers in **central start positions consistently achieve better ranks** and hence, faster results.
+
+##### Finally, the heatmap highlights the consistency of country performances across various events, offering insights into how nations excel across swimming disciplines and showcasing shifts in global swimming dominance.
+##### It is evident that the **United States and Australia consistently rank as high performers** across most events, while other countries like **Italy and Germany show moderate to low performance** in specific events, indicating varying strengths in swimming disciplines.
+
+---
+
+## **CONTRIBUTIONS**
+
+“I, Devi Deepshikha Kiran Arigela, had primary responsibility for the material “Global Stage Performance” in the “ANALYSIS SECTION”, the material in “INTRODUCTION”, "DATA  ADJUSTMENTS" and contributed significantly to its preparation and presentation.”
+
+“I, Karthik Kannapiran, had primary responsibility for the material “The Start Order Factor” in the “ANALYSIS SECTION".”
+
+“I, Grace Vinuthna, had primary responsibility for the material “Diving into Competitiveness” in the “ANALYSIS SECTION".”
+
+“I, Abe Theresa Shaji Perincheril, had primary responsibility for the material “Gender And Events Trends” in the “ANALYSIS SECTION”, the material in “INTRODUCTION”, “CONCLUSION” and contributed significantly to its preparation and presentation.”
+
+---
